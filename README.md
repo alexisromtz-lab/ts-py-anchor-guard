@@ -52,7 +52,18 @@ another from a single pair of rows or columns, at 1/50 px resolution, and separa
 ## Install
 
 **Not on PyPI yet.** `https://pypi.org/pypi/ts-py-anchor-guard/json` answers `404` as of
-2026-11-25, so `pip install ts-py-anchor-guard` fails today. Two routes do work:
+2026-11-25, so `pip install ts-py-anchor-guard` fails today. Three routes do work:
+
+```console
+$ uvx --from git+https://github.com/alexisromtz-lab/ts-py-anchor-guard ts-py-anchor-guard --self-test
+AUTOTEST OK: 44 anclas de oraculo
+```
+
+One line, nothing installed: `uvx` builds the tree in a throwaway environment, runs the name
+and throws the environment away, so a reader who only wants the receipt pays no install step.
+The manifest publishes three names — `ts-py-anchor-guard`, `ts-py-viewport` and
+`ts-py-subpixel` — and each one is that module's own `main`, so the exit code a caller sees is
+the exit code the table above documents.
 
 ```console
 $ pip install "git+https://github.com/alexisromtz-lab/ts-py-anchor-guard"
@@ -64,6 +75,13 @@ Measured on 2026-11-25 in an empty venv on Python 3.12.13: the package lands in
 `site-packages` and the self-test exits 0. The same command under Python 3.9.6 is refused
 by pip, which is the intended effect of `requires-python = ">=3.11"` and not a defect.
 
+Measured on 2026-11-29 with `uvx` 0.11.21: the first route used to end on
+`Package ts-py-anchor-guard does not provide any executables.` after the build had already
+succeeded, because `pyproject.toml` declared no `[project.scripts]`. `0.9.9` adds that table
+and the three names above; `tests/test_contrato_cli.py` now reads the name this file invokes
+and fails when the manifest does not publish it, since a README that teaches a command the
+package cannot run is a promise with no reader behind it.
+
 Or vendored, with nothing installed:
 
 ```console
@@ -71,7 +89,7 @@ $ git clone https://github.com/alexisromtz-lab/ts-py-anchor-guard
 $ cd ts-py-anchor-guard && python -m ts_py_anchor_guard.anchor_oracle --self-test
 ```
 
-`pyproject.toml` is in place (`name = "ts-py-anchor-guard"`, version `0.9.4`), so a plain
+`pyproject.toml` is in place (`name = "ts-py-anchor-guard"`, and the version it declares), so a plain
 `pip install ts-py-anchor-guard` becomes true the moment a wheel is published — and not
 before. No dependencies. Each module is standalone, importable and has a `main()`.
 
@@ -484,7 +502,7 @@ One number this act does not explain, and publishes instead of smoothing: the pe
 Summed, the 93 rows cost `902,4 s` under 3.9.6 and `3 334,5 s` under 3.14.8, and the suite going from
 `91,4 s` to `101,5 s` does not account for the difference. It is reported as measured, not attributed.
 
-The suite is at **205 tests**; the seven
+The suite is at **207 tests**; the seven
 that pin this act are in `tests/test_mutate.py`, and they were checked the way the harness checks
 its subjects: with the row ordering removed, the order test fails (`['sp_borde_izq', 've_sin_recorte']`
 inverted); with `as_completed` read as `futuros.items()`, it cannot fail at all, which is why that
@@ -670,7 +688,7 @@ disagrees with `pyproject.toml`, and the same guard requires every spelling of t
 behind. Newest tags: `git ls-remote --tags`.
 
 ```yaml
-uses: alexisromtz-lab/ts-py-anchor-guard@v0.9.8   # exact: the tree this file measured
+uses: alexisromtz-lab/ts-py-anchor-guard@v0.9.9   # exact: the tree this file measured
 # uses: alexisromtz-lab/ts-py-anchor-guard@v0    # floating major: follows the newest 0.x
 ```
 
@@ -693,7 +711,7 @@ a value that moves between two deployments of one source (`check: diff` with
 not measure, `0` only when every declared pair holds inside its tolerance.
 
 ```yaml
-- uses: alexisromtz-lab/ts-py-anchor-guard@v0.9.8
+- uses: alexisromtz-lab/ts-py-anchor-guard@v0.9.9
   with:
     check: anchor
     manifest: contracts/anchors.json    # the pairs you signed off

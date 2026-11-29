@@ -222,3 +222,68 @@ class VersionDeclarada(unittest.TestCase):
             seccion = texto.split("[project]", 1)[1].split("\n[", 1)[0]
             declarada = re.search(r'^version\s*=\s*"([^"]+)"', seccion, re.M).group(1)
         self.assertEqual(paquete.__version__, declarada)
+
+
+class ContratoDeEntrada(unittest.TestCase):
+    """A package that installs but publishes no executable has no front door.
+
+    `uvx --from git+... <name>` pays for the build, installs the tree and then looks `<name>`
+    up in `[project.scripts]`; with no such table the run ends on "does not provide any
+    executables". The README teaches that command, so the name it teaches is a promise the
+    manifest has to keep, and the only thing that keeps a promise honest is a reader that
+    compares the two.
+    """
+
+    def _manifiesto(self) -> str:
+        from pathlib import Path as _P
+
+        return (_P(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8")
+
+    def _scripts(self) -> dict:
+        import re
+
+        texto = self._manifiesto()
+        try:
+            import tomllib
+        except ImportError:  # 3.9/3.10: the package needs 3.11, its tests outlive that
+            partes = texto.split("[project.scripts]", 1)
+            if len(partes) < 2:
+                return {}
+            cuerpo = partes[1].split("\n[", 1)[0]
+            return dict(re.findall(r'^([\w.-]+)\s*=\s*"([^"]+)"', cuerpo, re.M))
+        return tomllib.loads(texto)["project"].get("scripts", {})
+
+    def _nombres_invocados(self) -> list:
+        import re
+        from pathlib import Path as _P
+
+        readme = (_P(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
+        return re.findall(r"uvx\s+--from\s+\S+\s+([\w.-]+)", readme)
+
+    def test_el_nombre_que_el_readme_invoca_esta_publicado(self):
+        nombres = self._nombres_invocados()
+        self.assertTrue(nombres, "el README no invoca ningun ejecutable: verde sobre nada")
+        publicados = self._scripts()
+        for nombre in nombres:
+            with self.subTest(nombre=nombre):
+                self.assertIn(
+                    nombre,
+                    publicados,
+                    f"el README manda invocar `{nombre}` y el manifiesto no lo publica: "
+                    f"uvx respondería 'does not provide any executables' despues del build",
+                )
+
+    def test_cada_ejecutable_declarado_resuelve_a_un_main(self):
+        publicados = self._scripts()
+        self.assertTrue(publicados, "el manifiesto no publica ningun ejecutable: nada que medir")
+        import importlib
+
+        for nombre, destino in publicados.items():
+            with self.subTest(nombre=nombre):
+                modulo, _, funcion = destino.partition(":")
+                self.assertTrue(
+                    modulo.startswith("ts_py_anchor_guard."),
+                    f"`{nombre}` apunta fuera del paquete: {destino}",
+                )
+                objetivo = getattr(importlib.import_module(modulo), funcion, None)
+                self.assertTrue(callable(objetivo), f"`{nombre}` apunta a {destino}, que no es invocable")
