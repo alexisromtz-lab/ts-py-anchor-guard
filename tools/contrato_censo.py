@@ -50,6 +50,7 @@ def casos(raiz: Path, caja: Path) -> list[dict]:
     (caja / "malo.json").write_text(json.dumps({"CANVAS_W": 999.0}))
     (caja / "vacia.json").write_text("{}")
     (caja / "vacio.txt").write_text("")
+    (caja / "sin-anclas.d.ts").write_text("declare global {}\nexport {};\n")
     (caja / "entorno.json").write_text(json.dumps({"CANVAS_W": "1080"}))
     (caja / "entorno-num.json").write_text(json.dumps({"CANVAS_W": 1080}))
     (caja / "a.txt").write_text(_perfil(raiz, 600, fase=0.25))
@@ -58,6 +59,7 @@ def casos(raiz: Path, caja: Path) -> list[dict]:
     eng = str(raiz / "fixtures" / "engine.ts")
     malo, a, b, falta = str(caja / "malo.json"), str(caja / "a.txt"), str(caja / "b.txt"), "/no-existe"
     vacia, vacio = str(caja / "vacia.json"), str(caja / "vacio.txt")
+    sin_anclas = str(caja / "sin-anclas.d.ts")
     mapa, mapa_num = str(caja / "entorno.json"), str(caja / "entorno-num.json")
     nodo = _hay_nodo(raiz)
     # Sin node, el lector no puede medir y lo dice: la celda vacia es NO_MEDIDO, no un 0.
@@ -96,6 +98,9 @@ def casos(raiz: Path, caja: Path) -> list[dict]:
          RC_OK, MEDIDO, ""),
         ("anchor_oracle", RC_NO_MEDIDO, ("--fuente", eng, "--censo", "--entorno", mapa_num),
          RC_NO_MEDIDO, MEDIDO, "un mapa con numeros describe un tipo que el despliegue no tiene"),
+        ("anchor_oracle", RC_NO_MEDIDO, ("--fuente", sin_anclas, "--censo"),
+         RC_NO_MEDIDO, MEDIDO,
+         "un censo sin denominador no conforma nada: DENOMINADOR_VACIO, no el 0 de un sujeto sano"),
         fila_node,
 
         ("live_oracle", RC_OK, ("--fuente", eng, "--referencia", ref), lo_ok, lo_clase, lo_motivo),

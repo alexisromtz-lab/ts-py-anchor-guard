@@ -1620,10 +1620,18 @@ def main(argv: list[str] | None = None) -> int:
         motivos: dict[str, str] = {}
         anclas = extraer_anclas(texto_censo, motivos)
         cobertura = censo(anclas, motivos, entorno=entorno)
+        # A census with no denominator is not a pass. `reflex-dev/reflex@6f5c39c` declares 0
+        # anchors across its two `.ts` files, and the line already printed `(NO_MEDIDO)` while
+        # the exit code said `0`: a consumer reading only the code cannot tell an empty surface
+        # from a conforming one. The text knew; the code was the lie.
+        vacio = cobertura["declaradas"] == 0
+        detalle_vacio = (f"{args.fuente!r} no declara un ancla que el lector alcance: sin "
+                         "denominador no hay cobertura que publicar, y un denominador vacio "
+                         "no es un sujeto conforme")
         if args.json:
             print(json.dumps({"anclas": anclas, "censo": cobertura}, indent=2,
                              sort_keys=True))
-            return RC_OK
+            return no_medido("DENOMINADOR_VACIO", detalle_vacio) if vacio else RC_OK
         for nombre, ancla in anclas.items():
             primero = ancla["cuerpo"].splitlines()[0]
             print(f"{nombre} · {ancla['tipo']} · {primero}")
@@ -1650,7 +1658,7 @@ def main(argv: list[str] | None = None) -> int:
               f"{cobertura['evaluables']} evaluable(s) · {en_entorno}"
               f"{cobertura['estructurales']} por estructura{reparto} · las funciones con "
               f"cuerpo de bloque y las variables locales no se leen")
-        return RC_OK
+        return no_medido("DENOMINADOR_VACIO", detalle_vacio) if vacio else RC_OK
     if not args.fuente or not args.referencia:
         print("uso: anchor_oracle.py --fuente F.ts --referencia ref.json [--tolerancia T] [--json]\n"
               "     anchor_oracle.py --manifest M.json [--backend auto|node|estatico] [--json]",
