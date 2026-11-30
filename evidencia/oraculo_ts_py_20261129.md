@@ -106,7 +106,7 @@ el lector y no al sujeto). Por tanto la guarda no es sólo preventiva: **encuent
 preexistentes en repositorios de primera línea**, y el argumento de adopción es el que la hipótesis
 predecía — `action.yml` en CI para equipos que mantienen SDK duales.
 
-## Dos arreglos que la medición exigió, y un hueco que queda
+## Dos arreglos que la medición exigió, y un hueco que ella misma destapó
 
 1. **Plantilla sin sustitución** (`anchor_oracle._TOKEN`). Una plantilla con backtick y sin `${` denota
    la misma cadena que unas comillas. Se rechazaba como `PLANTILLA_LITERAL`: en `gradio` eso leía 18
@@ -117,7 +117,10 @@ predecía — `action.yml` en CI para equipos que mantienen SDK duales.
    dify decía «fuera del subconjunto legible» sobre un ancla que sí se había leído. El motivo por
    ancla ya se calculaba y se descartaba; ahora viaja en el `detalle`. Falsado por
    `tests/test_anchor_oracle.py::test_un_no_evaluable_publica_su_motivo`.
-3. **Hueco pendiente, no tocado aquí.** Un censo sobre una superficie vacía imprime
-   `0 declarada(s) · 0 leida(s) (NO_MEDIDO)` y devuelve **RC 0**. Quien parsee sólo el código de
-   salida no puede distinguir «este archivo no declara nada» de «todo conforme»; el texto sí lo dice.
-   Es el caso de `reflex`, y no se cambia la semántica de RC en el acto de un release.
+3. **Denominador vacío: cerrado en `0.10.1`.** Un censo sobre una superficie vacía imprimía
+   `0 declarada(s) · 0 leida(s) (NO_MEDIDO)` y devolvía **RC 0**: el texto sabía que no había medido
+   y el código decía conforme. Es el caso de `reflex`. Ahora las dos salidas —texto y `--json`, que
+   sigue siendo parseable en `stdout`— responden `NO_MEDIDO · DENOMINADOR_VACIO`, RC `2`. Falsado por
+   `tests/test_anchor_oracle.py::test_un_censo_sin_denominador_es_no_medido`, que corre ambas y falla
+   contra `0`. La moratoria de la pestaña 8 era no mover la semántica de RC dentro del acto de un
+   release; éste es su acto propio.

@@ -502,7 +502,7 @@ One number this act does not explain, and publishes instead of smoothing: the pe
 Summed, the 93 rows cost `902,4 s` under 3.9.6 and `3 334,5 s` under 3.14.8, and the suite going from
 `91,4 s` to `101,5 s` does not account for the difference. It is reported as measured, not attributed.
 
-The suite is at **209 tests**; the seven
+The suite is at **210 tests**; the seven
 that pin this act are in `tests/test_mutate.py`, and they were checked the way the harness checks
 its subjects: with the row ordering removed, the order test fails (`['sp_borde_izq', 've_sin_recorte']`
 inverted); with `as_completed` read as `futuros.items()`, it cannot fail at all, which is why that
@@ -547,6 +547,16 @@ of a shared box, taken four rows at a time. Of today's sum, `15,8 s` is copying 
 the suite. What the instrument costs per row is measured; what the sum means is now stated
 instead of left to be inferred, and the `3 334,5 s` of the 3.14.8 pass is not read as the price
 of that interpreter.
+
+`0.10.1` is the one green that was lying. `--censo` over a file that declares no anchor printed
+`0 declarada(s) · 0 leida(s) (NO_MEDIDO)` and exited `0`: the line knew it had not measured and the
+code said conforming, so a consumer reading only the exit code could not tell an empty surface from
+a subject that agrees. The trigger was real -- `reflex-dev/reflex@6f5c39c` has two `.ts` files and
+declares no number in either -- and the answer is now `NO_MEDIDO · DENOMINADOR_VACIO`, `2`, with
+`stdout` still parseable under `--json`. A denominator of zero has no coverage to publish, and
+this module does not publish a percentage of nothing. Falsificado por
+`tests/test_anchor_oracle.py::test_un_censo_sin_denominador_es_no_medido`, que corre las dos
+salidas y falla contra `0`.
 
 ## Use as a GitHub Action
 
@@ -688,7 +698,7 @@ disagrees with `pyproject.toml`, and the same guard requires every spelling of t
 behind. Newest tags: `git ls-remote --tags`.
 
 ```yaml
-uses: alexisromtz-lab/ts-py-anchor-guard@v0.10.0   # exact: the tree this file measured
+uses: alexisromtz-lab/ts-py-anchor-guard@v0.10.1   # exact: the tree this file measured
 # uses: alexisromtz-lab/ts-py-anchor-guard@v0    # floating major: follows the newest 0.x
 ```
 
@@ -711,7 +721,7 @@ a value that moves between two deployments of one source (`check: diff` with
 not measure, `0` only when every declared pair holds inside its tolerance.
 
 ```yaml
-- uses: alexisromtz-lab/ts-py-anchor-guard@v0.10.0
+- uses: alexisromtz-lab/ts-py-anchor-guard@v0.10.1
   with:
     check: anchor
     manifest: contracts/anchors.json    # the pairs you signed off
@@ -829,7 +839,8 @@ many were compared, and which ones the reference never named — because a green
 is a measurement of that subset and of nothing else.
 
 `--censo` prints exactly the population the reader sees — useful to keep the acceptance set
-honest when the source grows:
+honest when the source grows. A source it reaches nothing in is `NO_MEDIDO · DENOMINADOR_VACIO`
+(`2`), not a `0`: coverage over an empty denominator is not a verdict:
 
 ```
 $ python -m ts_py_anchor_guard.anchor_oracle --fuente fixtures/engine.ts --censo
@@ -1441,8 +1452,9 @@ The three empty cells, with the code they do return:
   `INSUMO_FALTA`.
 
 Two cells carry a second row, because one cell is reached by two unrelated inputs:
-`anchor_oracle` + `2` is `INSUMO_FALTA` for a file that is missing and `REFERENCIA_VACIA` for a
-file that names nothing, and `subpixel_probe` + `2` is the same missing file and a profile too
+`anchor_oracle` + `2` is `INSUMO_FALTA` for a file that is missing, `REFERENCIA_VACIA` for a
+file that names nothing, and — since `0.10.1` — `DENOMINADOR_VACIO` for a `--censo` whose source
+declares no anchor at all, and `subpixel_probe` + `2` is the same missing file and a profile too
 short for its bands. A row also has to answer the *code*, not the status: `1` is both "the
 subject diverges" and what an escaping exception returns, so a row expecting `1` used to accept a
 traceback as its evidence. The census now reads `stderr` too, and a second negative control
@@ -1483,7 +1495,9 @@ reproduces all twelve of them from the sources in `evidencia/sujetos/`.
 Two things this act changed in the reader, both because a real subject refused to be read:
 a backtick with no `${` is text (see the declared scope above), and `ANCLA_NO_EVALUABLE` now
 publishes the per-anchor motive instead of only the names — the Dify row said "outside the readable
-subset" about an anchor that had been read and whose reference asked for the other type.
+subset" about an anchor that had been read and whose reference asked for the other type. The third,
+the `reflex` row's `0` turning into `NO_MEDIDO · DENOMINADOR_VACIO` instead of a conforming exit,
+arrived in `0.10.1` because it moves an exit code and this act was a release.
 
 ## Tests
 

@@ -473,6 +473,26 @@ class TextoEsUnValorTest(unittest.TestCase):
         self.assertIn("CENSO · 2 declarada(s) · 1 leida(s) (50.0%)", texto)
         self.assertIn("NO_LEIDA f ·", texto)
 
+    def test_un_censo_sin_denominador_es_no_medido(self):
+        """An empty surface used to exit `0`: the line said NO_MEDIDO and the code said pass.
+
+        Measured on `reflex-dev/reflex@6f5c39c`, whose two `.ts` files declare no number at
+        all. A consumer that reads only the exit code cannot tell "this file declares
+        nothing" from "everything conforms", and the second reading is a false green.
+        """
+        import contextlib
+        import io
+        import tempfile
+        with tempfile.TemporaryDirectory() as caja:
+            fuente = pathlib.Path(caja) / "vacio.d.ts"
+            fuente.write_text("declare global {\n  interface Window { foo: string }\n}\n")
+            for extra in ([], ["--json"]):
+                with contextlib.redirect_stdout(io.StringIO()), \
+                        contextlib.redirect_stderr(io.StringIO()) as error:
+                    rc = main(["--fuente", str(fuente), "--censo", *extra])
+                self.assertEqual(rc, RC_NO_MEDIDO, f"con {extra!r}")
+                self.assertIn("DENOMINADOR_VACIO", error.getvalue())
+
 
 class EntornoTest(unittest.TestCase):
     """The third population: an anchor whose value is decided outside the source.
