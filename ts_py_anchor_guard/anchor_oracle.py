@@ -1269,13 +1269,10 @@ def comparar(texto: str | None, referencia: dict, *, tolerancia: float = 0.0,
     cobertura = {"declaradas": len(anclas), "comparadas": len(filas),
                  "omitidas": sorted(n for n in anclas if n not in cubiertas),
                  "exigida": bool(exigir_cobertura_total)}
-    if no_medidas:
-        return {"rc": RC_NO_MEDIDO, "causa": "ANCLA_NO_DECLARADA",
-                "detalle": f"la fuente no declara {', '.join(sorted(no_medidas))}",
-                "anclas": filas, "no_evaluables": no_evaluables, "backend": backend,
-                "cobertura": cobertura,
-                "entorno": mapa_json}
     # A divergence is a measurement and outranks a gap; a gap never degrades to conforming.
+    # This used to sit *after* the missing-name check, so a subject that both diverged and
+    # left a name undeclared returned `2` and the CLI printed the gap alone: on gradio@6265530
+    # three measured text divergences travelled inside the receipt and never reached the line.
     if divergen:
         de_texto = sorted(f["ancla"] for f in filas
                           if f.get("tipo_valor") == "texto" and not f["ok"])
@@ -1286,10 +1283,20 @@ def comparar(texto: str | None, referencia: dict, *, tolerancia: float = 0.0,
         if de_texto:
             trozos.append(f"texto divergente (igualdad exacta, la tolerancia no aplica): "
                           f"{', '.join(de_texto)}")
+        # The gap is not the verdict any more, and it does not get dropped either.
+        if no_medidas:
+            trozos.append(f"la fuente no declara {', '.join(sorted(no_medidas))}")
         return {"rc": RC_DIVERGE, "causa": "DIVERGE",
                 "detalle": " · ".join(trozos),
                 "tolerancia": tolerancia, "anclas": filas,
-                "no_evaluables": no_evaluables, "backend": backend,
+                "no_evaluables": no_evaluables, "no_declaradas": sorted(no_medidas),
+                "backend": backend, "cobertura": cobertura,
+                "entorno": mapa_json}
+    if no_medidas:
+        return {"rc": RC_NO_MEDIDO, "causa": "ANCLA_NO_DECLARADA",
+                "detalle": f"la fuente no declara {', '.join(sorted(no_medidas))}",
+                "anclas": filas, "no_evaluables": no_evaluables,
+                "no_declaradas": sorted(no_medidas), "backend": backend,
                 "cobertura": cobertura,
                 "entorno": mapa_json}
     if no_evaluables:
@@ -1408,6 +1415,9 @@ def _autotest() -> int:
     igual("tolerancia declarada", cerca["rc"], RC_OK)
     faltante = comparar(None, {"NO_EXISTE": 1.0}, anclas=anclas)
     igual("ancla ausente no mide", faltante["rc"], RC_NO_MEDIDO)
+    igual("la deriva manda sobre el nombre ausente",
+          comparar(None, {"LONA": 985.714176, "NO_EXISTE": 1.0}, anclas=anclas)["rc"],
+          RC_DIVERGE)
     igual("sin fuente", comparar(None, {"X": 1.0})["rc"], RC_NO_MEDIDO)
     residuo = residuo_de_redondeo(985.714176)
     igual("residuo floor", residuo["floor"]["residuo"], 0.714176)
@@ -1779,6 +1789,9 @@ def main(argv: list[str] | None = None) -> int:
                       f"obtenido {fila['obtenido']!r} esperado {fila['esperado']!r} · "
                       f"cuantizacion {cuanto} · "
                       f"residuo {fila['residuo_px']['round']['residuo']:+.6f}")
+        if recibo.get("no_declaradas"):
+            print(f"NO_MEDIDO · ANCLA_NO_DECLARADA · la fuente no declara "
+                  f"{', '.join(recibo['no_declaradas'])}", file=sys.stderr)
     else:
         print(f"NO_MEDIDO · {recibo['causa']} · {recibo['detalle']}", file=sys.stderr)
     return recibo["rc"]

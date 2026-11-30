@@ -502,7 +502,7 @@ One number this act does not explain, and publishes instead of smoothing: the pe
 Summed, the 93 rows cost `902,4 s` under 3.9.6 and `3 334,5 s` under 3.14.8, and the suite going from
 `91,4 s` to `101,5 s` does not account for the difference. It is reported as measured, not attributed.
 
-The suite is at **214 tests**; the seven
+The suite is at **216 tests**; the seven
 that pin this act are in `tests/test_mutate.py`, and they were checked the way the harness checks
 its subjects: with the row ordering removed, the order test fails (`['sp_borde_izq', 've_sin_recorte']`
 inverted); with `as_completed` read as `futuros.items()`, it cannot fail at all, which is why that
@@ -557,6 +557,14 @@ declares no number in either -- and the answer is now `NO_MEDIDO · DENOMINADOR_
 this module does not publish a percentage of nothing. Falsificado por
 `tests/test_anchor_oracle.py::test_un_censo_sin_denominador_es_no_medido`, que corre las dos
 salidas y falla contra `0`.
+
+`0.10.3` is a published sentence the code did not keep. The receipt has said since `0.9.x` that a
+measured divergence outranks a gap, and the comparison evaluated the gaps first: a subject that
+diverged on one name and left another undeclared answered `2` with the gap printed and the
+divergence silent. It was found reproducing the `gradio` receipt for a reader, not in the fixture —
+`--exigir-cobertura-total` on `gradio-app/gradio@6265530` returns `1` and prints the three text
+divergences, then names the six constants only Python declares, where it used to print only the six.
+The order of two branches is the whole fix; the test that holds it fails against `2`.
 
 `0.10.2` is the price of the correspondence, measured instead of assumed. The hypothesis was that
 normalising a name — `camelCase` against `snake_case`, an optional `DEFAULT_`, a `_MS`/`_S` suffix
@@ -711,7 +719,7 @@ disagrees with `pyproject.toml`, and the same guard requires every spelling of t
 behind. Newest tags: `git ls-remote --tags`.
 
 ```yaml
-uses: alexisromtz-lab/ts-py-anchor-guard@v0.10.2   # exact: the tree this file measured
+uses: alexisromtz-lab/ts-py-anchor-guard@v0.10.3   # exact: the tree this file measured
 # uses: alexisromtz-lab/ts-py-anchor-guard@v0    # floating major: follows the newest 0.x
 ```
 
@@ -734,7 +742,7 @@ a value that moves between two deployments of one source (`check: diff` with
 not measure, `0` only when every declared pair holds inside its tolerance.
 
 ```yaml
-- uses: alexisromtz-lab/ts-py-anchor-guard@v0.10.2
+- uses: alexisromtz-lab/ts-py-anchor-guard@v0.10.3
   with:
     check: anchor
     manifest: contracts/anchors.json    # the pairs you signed off
@@ -847,6 +855,13 @@ measurement says so.
 
 Precedence in the receipt: a measured divergence (`RC 1`) outranks a gap (`RC 2`), because
 a number that is wrong is a fact while a number that is unreadable is a hole in the census.
+The rule was published before it was implemented: the missing-name check sat above the
+divergence check, so a subject that *both* diverged and left a reference name undeclared
+returned `2` and printed the gap alone — on `gradio-app/gradio@6265530` three measured text
+divergences travelled inside `--json` and never reached the line. `0.10.3` orders the branches
+as published and keeps the gap: `stdout` carries every `DIVERGE`, `stderr` names the anchors the
+source does not declare, and the code is `1`. Falsificado por
+`tests/test_anchor_oracle.py::test_una_divergencia_manda_sobre_un_nombre_que_la_fuente_no_declara`.
 `cobertura` publishes the scope of every receipt — how many anchors the source declares, how
 many were compared, and which ones the reference never named — because a green over a subset
 is a measurement of that subset and of nothing else.

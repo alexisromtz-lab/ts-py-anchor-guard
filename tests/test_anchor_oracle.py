@@ -145,6 +145,37 @@ class ComparacionTest(unittest.TestCase):
         self.assertEqual(recibo["rc"], RC_DIVERGE)
         self.assertEqual(len(recibo["no_evaluables"]), 1)
 
+    def test_una_divergencia_manda_sobre_un_nombre_que_la_fuente_no_declara(self):
+        """gradio@6265530 diverged on 3 shared names *and* left 6 reference names unread.
+
+        The missing-name check sat above the divergence check, so the gap won the verdict and
+        the CLI printed the gap alone: three measured text divergences travelled inside the
+        receipt and never reached the line. A published rule said `1` outranks `2`.
+        """
+        recibo = comparar(FUENTE, {"PLATE_W": 985.714176, "NO_EXISTE": 1.0})
+        self.assertEqual(recibo["rc"], RC_DIVERGE)
+        self.assertEqual(recibo["causa"], "DIVERGE")
+        self.assertIn("NO_EXISTE", recibo["detalle"])
+        self.assertEqual(recibo["no_declaradas"], ["NO_EXISTE"])
+
+    def test_la_cli_publica_la_divergencia_y_el_hueco_en_la_misma_corrida(self):
+        import contextlib
+        import io
+        import tempfile
+        with tempfile.TemporaryDirectory() as caja:
+            fuente = pathlib.Path(caja) / "engine.ts"
+            fuente.write_text(FUENTE)
+            ref = pathlib.Path(caja) / "anchors.json"
+            ref.write_text(json.dumps({"PLATE_W": 985.714176, "NO_EXISTE": 1.0}))
+            with contextlib.redirect_stdout(io.StringIO()) as salida, \
+                    contextlib.redirect_stderr(io.StringIO()) as error:
+                rc = main(["--fuente", str(fuente), "--referencia", str(ref),
+                           "--exigir-cobertura-total"])
+        self.assertEqual(rc, RC_DIVERGE)
+        self.assertIn("DIVERGE PLATE_W", salida.getvalue())
+        self.assertIn("ANCLA_NO_DECLARADA", error.getvalue())
+        self.assertIn("NO_EXISTE", error.getvalue())
+
     def test_el_fixture_ejercita_la_forma_real_y_declara_su_limite(self):
         """The published fixture must carry the shapes the reader gets wrong, not only the easy ones."""
         anclas = extraer_anclas(FUENTE)

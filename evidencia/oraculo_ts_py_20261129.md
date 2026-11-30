@@ -168,3 +168,34 @@ adivinadas, plantilla vacía rechazada por el manifiesto, denominador vacío ⇒
 **Lo que la medición no ejercitó:** la guardia dimensional `_MS`/`_S` no se disparó ni una vez —
 cero pares normalizados nuevos en tres sujetos. Queda como invariante declarado en el falsador, sin
 evidencia empírica a su favor en este corpus.
+
+## 0.10.3 — la precedencia publicada, medida en el mismo sujeto
+
+El recibo publica desde `0.9.x` que **una divergencia medida manda sobre un hueco**. No era cierto
+para el hueco `ANCLA_NO_DECLARADA`: la comprobación de nombres ausentes iba antes que la de
+divergencias, así que un sujeto que divergía *y además* dejaba nombres sin declarar devolvía `2` con
+el hueco impreso y la divergencia callada — dentro de `--json`, fuera de la línea.
+
+Apareció reproduciendo el recibo de S1 para un lector, no en el fixture. Con los sujetos de este
+documento (`gradio@6265530`, referencia extraída de los tres `.py`), `0.10.2` imprimía **sólo**:
+
+```
+NO_MEDIDO · ANCLA_NO_DECLARADA · la fuente no declara FILE_DATA_FORMATS, HEARTBEAT_RETRY_DELAY_MAX, HEARTBEAT_RETRY_DELAY_MIN, HEARTBEAT_RETRY_RESET_AFTER, STATE_COMPONENT, WS_URL
+RC=2
+```
+
+y el mismo comando en `0.10.3` imprime las tres divergencias de texto y, en `stderr`, el hueco:
+
+```
+DIVERGE API_INFO_URL · texto · obtenido 'info' esperado 'info?all_endpoints=True' · igualdad exacta
+DIVERGE API_URL · texto · obtenido 'predict/' esperado 'api/predict/' · igualdad exacta
+DIVERGE HEARTBEAT_URL · texto · obtenido 'heartbeat' esperado 'heartbeat/{session_hash}' · igualdad exacta
+NO_MEDIDO · ANCLA_NO_DECLARADA · la fuente no declara FILE_DATA_FORMATS, HEARTBEAT_RETRY_DELAY_MAX, HEARTBEAT_RETRY_DELAY_MIN, HEARTBEAT_RETRY_RESET_AFTER, STATE_COMPONENT, WS_URL
+RC=1
+```
+
+S2 y S3 no cambian (`2`), porque en ellos el número de nombres compartidos es **cero** y sin
+divergencia no hay nada que preceda al hueco: es el control de que el arreglo no convierte un hueco
+en verde. Falsado por
+`tests/test_anchor_oracle.py::test_una_divergencia_manda_sobre_un_nombre_que_la_fuente_no_declara` y
+`::test_la_cli_publica_la_divergencia_y_el_hueco_en_la_misma_corrida`.
