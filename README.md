@@ -1063,10 +1063,15 @@ Measured on the published demo files, from an empty directory that held one of t
 $ curl -fsSLO https://raw.githubusercontent.com/alexisromtz-lab/ts-py-anchor-guard/v0.10.4/evidencia/manifiestos/streamlit_ping.json
 $ uvx --from git+https://github.com/alexisromtz-lab/ts-py-anchor-guard@v0.10.4 ts-py-anchor-guard \
       --manifest streamlit_ping.json; echo "rc=$?"
-DIVERGE streamlit-connection-ping · PING_TIMEOUT_MS · obtenido 15000.0 esperado 30000.0 · peor_rel 0.5
+DIVERGE streamlit-connection-ping · PING_TIMEOUT_MS · obtenido 15000 esperado 30000.0 · peor_rel 0.5
 MANIFIESTO · 1 par(es) · 0 conforme(s) · 1 divergente(s) · 0 no medido(s) · 1 declarada(s) · 1 comparada(s) · 0 omitida(s) · 0 ignorada(s)
 rc=1
 ```
+
+The rendering belongs to the reader: `--backend estatico` prints `15000.0` for the same pair with the
+same `peor_rel`, because the static reader keeps every value in floating point, while `node` (the
+default when it is on `PATH`) keeps it an integer. The recipe above is the one node prints; a figure
+travels with the mode that produced it, and only `CONFORME` rows name their backend today.
 
 Both sides are embedded on purpose. Embedding only the reference would have left `fuente`
 pointing at the gitignored directory, and the reproduction just as impossible; `0.10.3`'s own

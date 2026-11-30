@@ -219,10 +219,16 @@ Medido en un directorio que contenía **un solo archivo**, copiado desde el árb
 $ cd $(mktemp -d) && cp .../evidencia/manifiestos/streamlit_ping.json m.json && ls
 m.json
 $ PYTHONPATH=<árbol> python3.12 -m ts_py_anchor_guard.anchor_oracle --manifest m.json; echo rc=$?
-DIVERGE streamlit-connection-ping · PING_TIMEOUT_MS · obtenido 15000.0 esperado 30000.0 · peor_rel 0.5
+DIVERGE streamlit-connection-ping · PING_TIMEOUT_MS · obtenido 15000 esperado 30000.0 · peor_rel 0.5
 MANIFIESTO · 1 par(es) · 0 conforme(s) · 1 divergente(s) · 0 no medido(s) · 1 declarada(s) · 1 comparada(s) · 0 omitida(s) · 0 ignorada(s)
 rc=1
 ```
+
+El extracto en línea se evalúa con `node` (el lector por defecto cuando está en `PATH`) y por eso la
+cifra sale entera; el manifiesto `streamlit.json` por ruta, medido en S2, cayó en el lector estático y
+salió `15000.0` con el mismo `peor_rel 0.5`. Es el mismo par y la misma deriva: cambia el lector, y
+la fila `DIVERGE` no lo nombra — sólo `CONFORME` lo hace. Se documenta, no se maquilla; la asimetría
+queda como deuda de 0.10.5.
 
 `gradio_urls.json` en las mismas condiciones: `3 declarada(s) · 3 comparada(s) · 0 omitida(s)` y las
 tres divergencias de texto de S1 (`API_URL`, `API_INFO_URL`, `HEARTBEAT_URL`). Los extractos son las

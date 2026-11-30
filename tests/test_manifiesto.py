@@ -435,6 +435,9 @@ class ManifiestoAutonomoTest(unittest.TestCase):
                 solo.write_text((origen / nombre).read_text())
                 salida, errores = io.StringIO(), io.StringIO()
                 with contextlib.redirect_stdout(salida), contextlib.redirect_stderr(errores):
+                    # `estatico` fija el modo para que la fila sea la misma aqui y en CI: con
+                    # `node` el mismo par imprime `15000` y no `15000.0`, que es la cifra que
+                    # publica el README y la que el lector nombra en la evidencia de 0.10.4.
                     rc = correr(solo, backend="estatico")
                 self.assertEqual(rc, RC_DIVERGE)
                 # Las filas van a stdout y el resumen a stderr: el lector que solo mira una
