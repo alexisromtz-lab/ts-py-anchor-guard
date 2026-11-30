@@ -101,6 +101,12 @@ def casos(raiz: Path, caja: Path) -> list[dict]:
         ("anchor_oracle", RC_NO_MEDIDO, ("--fuente", sin_anclas, "--censo"),
          RC_NO_MEDIDO, MEDIDO,
          "un censo sin denominador no conforma nada: DENOMINADOR_VACIO, no el 0 de un sujeto sano"),
+        ("anchor_oracle", RC_OK, ("--fuente", eng, "--referencia", ref, "--plantilla-manifiesto"),
+         RC_OK, MEDIDO, "una plantilla es un exito: lo que se niega es correrla sin rellenar"),
+        ("anchor_oracle", RC_NO_MEDIDO,
+         ("--fuente", sin_anclas, "--referencia", ref, "--plantilla-manifiesto"),
+         RC_NO_MEDIDO, MEDIDO, "una plantilla de poblacion cero no es plantilla de nada"),
+        ("anchor_oracle", RC_ARITY, ("--plantilla-manifiesto",), RC_ARITY, MEDIDO, ""),
         fila_node,
 
         ("live_oracle", RC_OK, ("--fuente", eng, "--referencia", ref), lo_ok, lo_clase, lo_motivo),

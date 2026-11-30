@@ -494,6 +494,91 @@ class TextoEsUnValorTest(unittest.TestCase):
                 self.assertIn("DENOMINADOR_VACIO", error.getvalue())
 
 
+class PlantillaDeManifiestoTest(unittest.TestCase):
+    """`H_mapeo`, refutada: la correspondencia se declara, no se adivina.
+
+    Medido el 29-Nov-2026 sobre los cuatro sujetos de `H_drift-ts-py`: normalizar los nombres
+    (camelCase -> SCREAMING_SNAKE, prefijo `DEFAULT_`, sufijo `_MS`/`_S`) no recupera **ni un
+    par** mas alla del nombre exacto en ninguno de los cuatro; y la unica regla lo bastante
+    suelta para cruzar `PING_TIMEOUT_MS` -> `DEFAULT_WEBSOCKET_PING_TIMEOUT` -- contencion de
+    tokens -- empareja 18 anclas de gradio con la URL equivocada y deja dos anclas de
+    streamlit peleando por un solo nombre. Por eso el comando que queda publicado cuenta las
+    celdas que nadie declaro y no rellena ninguna.
+    """
+
+    _FUENTE = ('export const API_URL = "api/predict/";\n'
+               'export const PING_TIMEOUT_MS = 15 * 1000;\n'
+               'export const MAX_RETRIES = 6;\n')
+
+    def _correr(self, fuente, referencia, extra=()):
+        import contextlib
+        import io
+        import tempfile
+        with tempfile.TemporaryDirectory() as caja:
+            f = pathlib.Path(caja) / "constantes.ts"
+            f.write_text(fuente)
+            r = pathlib.Path(caja) / "ref.json"
+            r.write_text(json.dumps(referencia))
+            with contextlib.redirect_stdout(io.StringIO()) as salida, \
+                    contextlib.redirect_stderr(io.StringIO()) as error:
+                rc = main(["--fuente", str(f), "--referencia", str(r), *extra])
+            return rc, salida.getvalue(), error.getvalue(), caja
+
+    def test_una_celda_por_ancla_sin_par_exacto_y_ninguna_adivinada(self):
+        rc, salida, error, _ = self._correr(
+            self._FUENTE,
+            {"API_URL": "api/predict/",
+             "DEFAULT_WEBSOCKET_PING_TIMEOUT": 30},
+            ["--plantilla-manifiesto"])
+        self.assertEqual(rc, RC_OK)
+        documento = json.loads(salida)
+        self.assertEqual(documento["version"], 1)
+        par = documento["pares"][0]
+        # `PING_TIMEOUT_MS` "se parece" a `DEFAULT_WEBSOCKET_PING_TIMEOUT` y aun asi sigue
+        # siendo una celda vacia: el parecido no es una medicion.
+        self.assertEqual(sorted(par["mapeos"]), ["MAX_RETRIES", "PING_TIMEOUT_MS"])
+        self.assertEqual(set(par["mapeos"].values()), {""})
+        self.assertTrue(par["exigir_cobertura_total"])
+        self.assertIn("PISTA PING_TIMEOUT_MS · 15 * 1000", error)
+        self.assertIn("PLANTILLA · 3 ancla(s) · 1 con par exacto · 2 celda(s) en blanco", error)
+
+    def test_una_plantilla_sin_rellenar_no_se_corre_como_manifiesto(self):
+        """La plantilla que arranca es la plantilla que no hacia falta."""
+        import contextlib
+        import io
+        import tempfile
+        from ts_py_anchor_guard.manifiesto import VERSION
+        rc, salida, _, _ = self._correr(self._FUENTE, {"API_URL": "api/predict/"},
+                                        ["--plantilla-manifiesto"])
+        self.assertEqual(rc, RC_OK)
+        self.assertEqual(json.loads(salida)["version"], VERSION)
+        with tempfile.TemporaryDirectory() as base:
+            manifiesto = pathlib.Path(base) / "anchors.json"
+            manifiesto.write_text(salida)
+            with contextlib.redirect_stdout(io.StringIO()), \
+                    contextlib.redirect_stderr(io.StringIO()) as error:
+                rc = main(["--manifest", str(manifiesto)])
+        self.assertEqual(rc, RC_NO_MEDIDO)
+        self.assertIn("celda(s) en blanco", error.getvalue())
+
+    def test_la_plantilla_sin_denominador_es_no_medido(self):
+        rc, _, error, _ = self._correr("declare global {\n"
+                                       "  interface Window { foo: string }\n}\n",
+                                       {"A": 1},
+                                       ["--plantilla-manifiesto"])
+        self.assertEqual(rc, RC_NO_MEDIDO)
+        self.assertIn("DENOMINADOR_VACIO", error)
+
+    def test_la_plantilla_exige_fuente_y_referencia(self):
+        import contextlib
+        import io
+        with contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(io.StringIO()) as error:
+            rc = main(["--plantilla-manifiesto"])
+        self.assertEqual(rc, RC_ARITY)
+        self.assertIn("--plantilla-manifiesto", error.getvalue())
+
+
 class EntornoTest(unittest.TestCase):
     """The third population: an anchor whose value is decided outside the source.
 

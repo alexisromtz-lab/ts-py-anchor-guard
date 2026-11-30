@@ -124,3 +124,47 @@ predecía — `action.yml` en CI para equipos que mantienen SDK duales.
    `tests/test_anchor_oracle.py::test_un_censo_sin_denominador_es_no_medido`, que corre ambas y falla
    contra `0`. La moratoria de la pestaña 8 era no mover la semántica de RC dentro del acto de un
    release; éste es su acto propio.
+
+## `H_mapeo` — la correspondencia se declara, no se adivina
+
+**Hipótesis pre-registrada** (antes de ejecutar, 29-Nov-2026): en al menos 2 de los 4 sujetos, un
+mapeo normalizado (camelCase ↔ snake_case, prefijo `DEFAULT_`, sufijo temporal `_MS`/`_S` con
+invariante dimensional explícito) recupera **≥2×** la cobertura del nombre exacto con cero
+emparejamientos entre magnitudes distintas.
+
+**Falsador:** si no dobla la cobertura en 2 de 4, o si un solo par une dos magnitudes distintas, la
+correspondencia se declara y no se infiere.
+
+Medido con `evidencia/medir_h_mapeo.py` (solo lectura sobre `sujetos/` y `refs/`):
+
+| sujeto | TS | PY | nombre exacto | normalizado | nuevos | contención | anclas ambiguas |
+|---|---|---|---|---|---|---|---|
+| `gradio` | 37 | 21 | 15 | 15 | **0** | 18 | 9 |
+| `streamlit` | 12 | 12 | 0 | 0 | **0** | 2 | 2 |
+| `dify` | 10 | 3 | 0 | 0 | **0** | 0 | 0 |
+| `reflex` | 0 | 0 | — | — | — | — | — |
+
+**Veredicto: `H_mapeo` REFUTADA.** Cero pares nuevos en los 3 sujetos con denominador; la
+normalización declarada no mueve ni una celda. El motivo es de vocabulario, no de ortografía: donde
+falta el par, la distancia no es `camelCase` contra `snake_case` sino **otra palabra** —
+`PING_TIMEOUT_MS` contra `DEFAULT_WEBSOCKET_PING_TIMEOUT`, y en dify el número ni siquiera es una
+constante Python sino una subcadena de una URL.
+
+**El coste de la regla que sí cruza esa distancia**, medida para no volver a proponerla: contención
+de tokens. En `gradio` empareja 18 de 37 anclas —todas falsas, variantes de composición de URL
+(`API_URL ~ API_INFO_URL`, `SSE_URL ~ SSE_DATA_URL_V0`)— y deja 9 anclas peleando por nombres
+distintos. En `streamlit` produce 2 pares para un solo nombre Python: `PING_TIMEOUT_MS` es el par
+correcto (con factor 1000 declarado) y `WEBSOCKET_TIMEOUT_MS` es un falso. Un 50 % de falsos y una
+ambigüedad por nombre no es una heurística: es una lotería.
+
+**Decisión dictada por la medición.** No se integra normalización difusa. Se publica
+`--plantilla-manifiesto`: emite el esqueleto del manifiesto con **una celda vacía por ancla sin par
+exacto**, la expresión declarada como pista, y `exigir_cobertura_total: true`. Lo que queda por
+rellenar a mano, medido sobre los mismos sujetos: **22 celdas** en gradio, **12** en streamlit,
+**10** en dify. Una plantilla sin rellenar no corre: `manifiesto.cargar` nombra cada celda en blanco.
+Falsado por `tests/test_anchor_oracle.py::PlantillaDeManifiestoTest` (4 casos: celdas contadas y no
+adivinadas, plantilla vacía rechazada por el manifiesto, denominador vacío ⇒ `NO_MEDIDO`, aridad).
+
+**Lo que la medición no ejercitó:** la guardia dimensional `_MS`/`_S` no se disparó ni una vez —
+cero pares normalizados nuevos en tres sujetos. Queda como invariante declarado en el falsador, sin
+evidencia empírica a su favor en este corpus.

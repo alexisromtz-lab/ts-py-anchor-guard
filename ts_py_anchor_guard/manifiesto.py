@@ -118,6 +118,16 @@ def _validar_par(par, posicion: int, ruta: Path) -> None:
     mapeos = par.get("mapeos", {})
     if not isinstance(mapeos, dict) or not all(
             isinstance(k, str) and k and isinstance(v, str) and v for k, v in mapeos.items()):
+        # `--plantilla-manifiesto` emits exactly this shape with empty cells, so the blank
+        # cell is named here instead of arriving as a complaint about the whole dict: the
+        # skeleton is meant to be filled, and an unfilled cell is a mapping nobody declared.
+        en_blanco = sorted(k for k, v in mapeos.items()
+                           if isinstance(k, str) and k and isinstance(v, str) and not v
+                           ) if isinstance(mapeos, dict) else []
+        if en_blanco:
+            raise ManifiestoIlegible(
+                f"{donde}: `mapeos` tiene {len(en_blanco)} celda(s) en blanco "
+                f"({', '.join(en_blanco)}): la plantilla se rellena o se borra, no se corre")
         raise ManifiestoIlegible(
             f"{donde}: `mapeos` es {{ancla de la fuente: ruta en la referencia}}")
     exigir = par.get("exigir_cobertura_total", False)
