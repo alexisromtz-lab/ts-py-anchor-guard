@@ -502,7 +502,7 @@ One number this act does not explain, and publishes instead of smoothing: the pe
 Summed, the 93 rows cost `902,4 s` under 3.9.6 and `3 334,5 s` under 3.14.8, and the suite going from
 `91,4 s` to `101,5 s` does not account for the difference. It is reported as measured, not attributed.
 
-The suite is at **210 tests**; the seven
+The suite is at **214 tests**; the seven
 that pin this act are in `tests/test_mutate.py`, and they were checked the way the harness checks
 its subjects: with the row ordering removed, the order test fails (`['sp_borde_izq', 've_sin_recorte']`
 inverted); with `as_completed` read as `futuros.items()`, it cannot fail at all, which is why that
@@ -557,6 +557,19 @@ declares no number in either -- and the answer is now `NO_MEDIDO · DENOMINADOR_
 this module does not publish a percentage of nothing. Falsificado por
 `tests/test_anchor_oracle.py::test_un_censo_sin_denominador_es_no_medido`, que corre las dos
 salidas y falla contra `0`.
+
+`0.10.2` is the price of the correspondence, measured instead of assumed. The hypothesis was that
+normalising a name — `camelCase` against `snake_case`, an optional `DEFAULT_`, a `_MS`/`_S` suffix
+under an explicit dimensional invariant — would double the anchors this reader can pair without a
+manifest. It does not: over the four subjects of the drift measurement, normalisation adds **zero**
+pairs (`gradio` 15 exact, 15 normalised; `streamlit` and `dify` 0 and 0), because where the pair is
+missing the distance is another *word* (`PING_TIMEOUT_MS` against `DEFAULT_WEBSOCKET_PING_TIMEOUT`)
+and not another spelling. The rule that does cross that distance is token containment, and it is
+not shipped because it was counted: 18 of `gradio`'s 37 anchors pair by containment and all 18 are
+false (`API_URL ~ API_INFO_URL`), while one Python name in `streamlit` attracts two TypeScript
+anchors, one of them a different magnitude. So the correspondence stays a declaration. What `0.10.2`
+adds is the cheapest way to make it: `--plantilla-manifiesto` writes the skeleton. Falsificado por
+`tests/test_anchor_oracle.py::PlantillaDeManifiestoTest`.
 
 ## Use as a GitHub Action
 
@@ -698,7 +711,7 @@ disagrees with `pyproject.toml`, and the same guard requires every spelling of t
 behind. Newest tags: `git ls-remote --tags`.
 
 ```yaml
-uses: alexisromtz-lab/ts-py-anchor-guard@v0.10.1   # exact: the tree this file measured
+uses: alexisromtz-lab/ts-py-anchor-guard@v0.10.2   # exact: the tree this file measured
 # uses: alexisromtz-lab/ts-py-anchor-guard@v0    # floating major: follows the newest 0.x
 ```
 
@@ -721,7 +734,7 @@ a value that moves between two deployments of one source (`check: diff` with
 not measure, `0` only when every declared pair holds inside its tolerance.
 
 ```yaml
-- uses: alexisromtz-lab/ts-py-anchor-guard@v0.10.1
+- uses: alexisromtz-lab/ts-py-anchor-guard@v0.10.2
   with:
     check: anchor
     manifest: contracts/anchors.json    # the pairs you signed off
@@ -989,6 +1002,37 @@ What the file decides, and why each decision is a refusal rather than a convenie
 
 `fixtures/manifiesto/` is the same three shapes kept small, so `ci.yml` exercises the manifest
 under the node-less `PATH` before this paragraph is believed.
+
+### Writing that manifest: `--plantilla-manifiesto`
+
+The skeleton is cheap to generate and expensive to guess, so this module generates it and stops:
+
+```
+$ python -m ts_py_anchor_guard.anchor_oracle --fuente engine.ts --referencia anchors.json \
+      --plantilla-manifiesto > plantilla.json
+PISTA BOX · { w: 1080, h: 1920 } as const
+PISTA VIEW · { w: 864, h: 960 } as const
+PISTA rectView · ({
+PISTA NEAR · [1.8, 3.0, 4.2] as const
+PISTA nearestNode · NEAR.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a))
+PLANTILLA · 19 ancla(s) · 14 con par exacto · 5 celda(s) en blanco · el lector no adivina la
+correspondencia: una celda en blanco no es un mapeo
+```
+
+`stdout` carries a manifest with one **blank** cell per anchor the reference does not name by that
+same name, plus `exigir_cobertura_total: true`; `stderr` carries the declaration each cell belongs
+to, so the person filling it in does not have to reopen the source. The command exits `0` — a
+skeleton is a successful skeleton — and an unfinished one is refused by the manifest loader, which
+names the blank cells instead of calling them a shape error:
+
+```
+NO_MEDIDO · INSUMO_ILEGIBLE · manifiesto 'plantilla.json': par 1: `mapeos` tiene 5 celda(s) en
+blanco (BOX, NEAR, VIEW, nearestNode, rectView): la plantilla se rellena o se borra, no se corre
+```
+
+Anchors the reference already names identically are omitted rather than pre-mapped: a cell nobody
+had to fill in is a cell nobody reviewed. A source that declares nothing is `NO_MEDIDO ·
+DENOMINADOR_VACIO` `2`, because an empty skeleton would be a template for a population of zero.
 
 ### Backend: measured by the engine's own runtime, or by this module
 

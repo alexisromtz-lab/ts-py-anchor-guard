@@ -1505,6 +1505,63 @@ def medir_vivos(texto: str, referencia: dict, backend: str = "auto"):
     return vivos, "node " + version, None, None
 
 
+def _nombre_de_archivo(ruta: str) -> str:
+    return ruta.replace("\\", "/").rsplit("/", 1)[-1]
+
+
+def plantilla_de_manifiesto(fuente: str, referencia: str) -> int:
+    """Emit the manifest skeleton a human has to fill, and guess none of it.
+
+    Measured on the four subjects of `H_drift-ts-py` (see
+    `evidencia/oraculo_ts_py_20261129.md`): a deterministic normalisation of the names
+    (camelCase -> SCREAMING_SNAKE, `DEFAULT_` prefix, `_MS`/`_S` suffix) recovers **zero**
+    pairs beyond the exact name in all of them, and the only rule loose enough to cross
+    `PING_TIMEOUT_MS` -> `DEFAULT_WEBSOCKET_PING_TIMEOUT` -- token containment -- pairs 18
+    of gradio's anchors with the wrong URL and leaves two streamlit anchors fighting for
+    one name. So this command does not infer the correspondence: it lists the cells that
+    nobody has declared yet, with the expression each one has to be matched against, and
+    leaves every cell empty. A blank cell is rejected by `manifiesto.cargar`, which is the
+    point: a template that runs is a template that was not needed.
+    """
+    from ._cli import InsumoFalta, leer_texto, no_medido
+
+    try:
+        texto = leer_texto(fuente, "fuente")
+        contraparte = json.loads(leer_texto(referencia, "referencia"))
+    except InsumoFalta as exc:
+        return no_medido("INSUMO_FALTA", str(exc))
+    except json.JSONDecodeError as exc:
+        return no_medido("INSUMO_ILEGIBLE", f"referencia {referencia!r}: {exc}")
+    if not isinstance(contraparte, dict):
+        return no_medido("INSUMO_ILEGIBLE", f"referencia {referencia!r}: la raiz no es un "
+                                            f"objeto, es {type(contraparte).__name__}")
+    motivos: dict[str, str] = {}
+    anclas = extraer_anclas(texto, motivos)
+    if not anclas:
+        return no_medido("DENOMINADOR_VACIO", (
+            f"{fuente!r} no declara un ancla que el lector alcance: una plantilla sin celdas "
+            "no es una plantilla vacia, es una fuente que este lector no lee"))
+    celdas = {nombre: "" for nombre in anclas if nombre not in contraparte}
+    pares = {"nombre": _nombre_de_archivo(fuente).rsplit(".", 1)[0],
+             "fuente": _nombre_de_archivo(fuente),
+             "referencia": _nombre_de_archivo(referencia),
+             "mapeos": celdas,
+             # The template exists to demand total coverage; a manifest that inherits the
+             # default `false` would let the first green cover a subset, which is the hole
+             # this file was written to close.
+             "exigir_cobertura_total": True}
+    print(json.dumps({"version": 1, "pares": [pares]}, indent=2, sort_keys=True))
+    # The hint is the expression the source declares -- that is what tells a human the cell
+    # is a duration in ms or a URL -- and not a list of lookalike names: a suggestion is the
+    # fuzzy pairing this command exists to refuse, printed as if it were a measurement.
+    for nombre in celdas:
+        print(f"PISTA {nombre} · {anclas[nombre]['cuerpo'].splitlines()[0]}", file=sys.stderr)
+    print(f"PLANTILLA · {len(anclas)} ancla(s) · {len(anclas) - len(celdas)} con par exacto · "
+          f"{len(celdas)} celda(s) en blanco · el lector no adivina la correspondencia: "
+          "una celda en blanco no es un mapeo", file=sys.stderr)
+    return RC_OK
+
+
 def main(argv: list[str] | None = None) -> int:
     from ._cli import InsumoFalta, ParserDeContrato, leer_texto, no_medido
 
@@ -1515,6 +1572,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--censo", action="store_true",
                         help="listar las anclas que el lector ve, sin evaluar nada")
+    parser.add_argument("--plantilla-manifiesto", dest="plantilla_manifiesto",
+                        action="store_true",
+                        help="emitir el esqueleto de manifiesto: una celda vacia por ancla "
+                             "sin par exacto, sin adivinar la correspondencia")
     parser.add_argument("--backend", choices=("auto", "node", "estatico"), default="auto",
                         help="quien produce los valores de referencia: node ejecuta la "
                              "fuente, estatico la evalua con este modulo")
@@ -1537,7 +1598,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.self_test:
         return _autotest()
     if args.manifest:
-        if args.fuente or args.referencia or args.censo:
+        if args.fuente or args.referencia or args.censo or args.plantilla_manifiesto:
             print("uso: anchor_oracle.py --manifest M.json [--backend B] [--json]",
                   file=sys.stderr)
             return RC_ARITY
@@ -1606,6 +1667,12 @@ def main(argv: list[str] | None = None) -> int:
             for fila in recibo["filas"]:
                 print(f"CAMBIA {fila['ancla']} · {fila['base']!r} → {fila['destino']!r}")
         return recibo["rc"]
+    if args.plantilla_manifiesto:
+        if not args.fuente or not args.referencia:
+            print("uso: anchor_oracle.py --fuente F.ts --referencia ref.json "
+                  "--plantilla-manifiesto", file=sys.stderr)
+            return RC_ARITY
+        return plantilla_de_manifiesto(args.fuente, args.referencia)
     if args.censo:
         if not args.fuente:
             print("uso: anchor_oracle.py --fuente F.ts --censo [--json]", file=sys.stderr)
@@ -1661,6 +1728,7 @@ def main(argv: list[str] | None = None) -> int:
         return no_medido("DENOMINADOR_VACIO", detalle_vacio) if vacio else RC_OK
     if not args.fuente or not args.referencia:
         print("uso: anchor_oracle.py --fuente F.ts --referencia ref.json [--tolerancia T] [--json]\n"
+              "     anchor_oracle.py --fuente F.ts --referencia ref.json --plantilla-manifiesto\n"
               "     anchor_oracle.py --manifest M.json [--backend auto|node|estatico] [--json]",
               file=sys.stderr)
         return RC_ARITY
