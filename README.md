@@ -502,7 +502,7 @@ One number this act does not explain, and publishes instead of smoothing: the pe
 Summed, the 93 rows cost `902,4 s` under 3.9.6 and `3 334,5 s` under 3.14.8, and the suite going from
 `91,4 s` to `101,5 s` does not account for the difference. It is reported as measured, not attributed.
 
-The suite is at **207 tests**; the seven
+The suite is at **209 tests**; the seven
 that pin this act are in `tests/test_mutate.py`, and they were checked the way the harness checks
 its subjects: with the row ordering removed, the order test fails (`['sp_borde_izq', 've_sin_recorte']`
 inverted); with `as_completed` read as `futuros.items()`, it cannot fail at all, which is why that
@@ -688,7 +688,7 @@ disagrees with `pyproject.toml`, and the same guard requires every spelling of t
 behind. Newest tags: `git ls-remote --tags`.
 
 ```yaml
-uses: alexisromtz-lab/ts-py-anchor-guard@v0.9.9   # exact: the tree this file measured
+uses: alexisromtz-lab/ts-py-anchor-guard@v0.10.0   # exact: the tree this file measured
 # uses: alexisromtz-lab/ts-py-anchor-guard@v0    # floating major: follows the newest 0.x
 ```
 
@@ -711,7 +711,7 @@ a value that moves between two deployments of one source (`check: diff` with
 not measure, `0` only when every declared pair holds inside its tolerance.
 
 ```yaml
-- uses: alexisromtz-lab/ts-py-anchor-guard@v0.9.9
+- uses: alexisromtz-lab/ts-py-anchor-guard@v0.10.0
   with:
     check: anchor
     manifest: contracts/anchors.json    # the pairs you signed off
@@ -762,7 +762,11 @@ verifier:
 - **Text is a value.** A string literal is compared by exact equality — an event name, an
   error code, a route — and the tolerance does not apply, because two strings have no
   distance between them. A text row carries `tipo_valor: "texto"` and no `peor_rel`, and a
-  divergence names the two strings instead of a relative error.
+  divergence names the two strings instead of a relative error. A backtick with no `${` is
+  that same string: refusing it as structural read 18 of the 36 evaluable anchors of
+  `gradio-app/gradio@client/js/src/constants.ts`, where 19 of 37 are written that way. The
+  template that does interpolate stays `PLANTILLA_LITERAL`, because without its arguments it
+  has no value to compare.
 - **Object keys may be text.** `{ "ancho-max": 1725, ANCHO }` resolves both as
   `CAJA.ancho-max` and `CAJA.ANCHO`; a shorthand whose name is not declared is
   `FuenteIlegible`, never a `0`.
@@ -1460,6 +1464,26 @@ because they are the failure it exists to catch:
 Without `node`, the `live_oracle` cells become a fourth class rather than a false green:
 the expectation is `2`, because that is what the reader returns when it cannot measure.
 
+
+## What it finds on ports it did not write
+
+The claim a guard like this has to survive is not "it runs in CI" but "it finds something". So it
+was pointed at five hybrid TypeScript/Python stacks whose constants are public:
+`evidencia/oraculo_ts_py_20261129.md` carries the receipts, and `sh evidencia/reproducir.sh`
+reproduces all twelve of them from the sources in `evidencia/sujetos/`.
+
+| subject | names both sides declare | verdict | what it measured |
+|---|---|---|---|
+| `gradio-app/gradio` | 15 of 37 TS anchors | `1` | `API_INFO_URL`, `API_URL` and `HEARTBEAT_URL` differ in text; 22 anchors exist only in TS, 6 only in Python |
+| `streamlit/streamlit` | 0 of 12 | `1` | the client's ping timeout is `15 000` ms and the server's `DEFAULT_WEBSOCKET_PING_TIMEOUT` is `30` s: `peor_rel 0.5` under a declared mapping |
+| `langgenius/dify` | 0 of 3 | `2` | `DEFAULT_PROXY_PORT = 5001` is a number in TS and a substring of a URL in Python |
+| `reflex-dev/reflex` | — | `2` | two `.ts` files in the whole repository, neither declaring a number: `NO_MEDIDO` |
+| PostHog HogVM | — | `2` | `DEFAULT_MAX_ASYNC_STEPS` exists in the Python interpreter and not in the client |
+
+Two things this act changed in the reader, both because a real subject refused to be read:
+a backtick with no `${` is text (see the declared scope above), and `ANCLA_NO_EVALUABLE` now
+publishes the per-anchor motive instead of only the names — the Dify row said "outside the readable
+subset" about an anchor that had been read and whose reference asked for the other type.
 
 ## Tests
 

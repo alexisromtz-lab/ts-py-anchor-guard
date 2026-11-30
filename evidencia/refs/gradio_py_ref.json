@@ -1,0 +1,31 @@
+{
+  "API_INFO_URL": "info?all_endpoints=True",
+  "API_URL": "api/predict/",
+  "CANCEL_URL": "cancel",
+  "CONFIG_URL": "config",
+  "FILE_DATA_FORMATS": [
+    "Dict(path: str | None (Path to a local file), url: str | None (Publicly available url or base64 encoded image), size: int | None (Size of image in bytes), orig_name: str | None (Original filename), mime_type: str | None (mime type of image), is_stream: bool (Can always be set to False), meta: Dict())",
+    "dict(path: str | None (Path to a local file), url: str | None (Publicly available url or base64 encoded image), size: int | None (Size of image in bytes), orig_name: str | None (Original filename), mime_type: str | None (mime type of image), is_stream: bool (Can always be set to False), meta: dict())",
+    "Dict(path: str, url: str | None, size: int | None, orig_name: str | None, mime_type: str | None)",
+    "Dict(path: str, url: str | None, size: int | None, orig_name: str | None, mime_type: str | None, is_stream: bool)",
+    "Dict(path: str, url: str | None, size: int | None, orig_name: str | None, mime_type: str | None, is_stream: bool, meta: Dict())",
+    "dict(path: str, url: str | None, size: int | None, orig_name: str | None, mime_type: str | None, is_stream: bool, meta: dict())",
+    "dict(path: str, url: str | None, size: int | None, orig_name: str | None, mime_type: str | None, is_stream: bool, meta: dict(_type: Literal[gradio.FileData]))"
+  ],
+  "HEARTBEAT_RETRY_DELAY_MAX": 60,
+  "HEARTBEAT_RETRY_DELAY_MIN": 1,
+  "HEARTBEAT_RETRY_RESET_AFTER": 30,
+  "HEARTBEAT_URL": "heartbeat/{session_hash}",
+  "LOGIN_URL": "login",
+  "RAW_API_INFO_URL": "info?serialize=False",
+  "RESET_URL": "reset",
+  "SPACE_FETCHER_URL": "https://gradio-space-api-fetcher-v2.hf.space/api",
+  "SPACE_URL": "https://hf.space/{}",
+  "SSE_DATA_URL": "queue/join",
+  "SSE_DATA_URL_V0": "queue/data",
+  "SSE_URL": "queue/data",
+  "SSE_URL_V0": "queue/join",
+  "STATE_COMPONENT": "state",
+  "UPLOAD_URL": "upload",
+  "WS_URL": "queue/join"
+}

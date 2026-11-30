@@ -402,6 +402,31 @@ class TextoEsUnValorTest(unittest.TestCase):
         self.assertEqual((fila["obtenido"], fila["esperado"]), ("$a", "$b"))
         self.assertNotIn("peor_rel", fila)
 
+    def test_la_plantilla_sin_sustitucion_es_el_mismo_texto(self):
+        """A backtick with no `${` denotes what a quoted literal denotes.
+
+        `gradio-app/gradio@client/js/src/constants.ts` (HEAD 2026-11-29) writes 19 of its 37
+        anchors that way, so refusing them read 18 anchors where 36 are readable; the 19th is
+        the template that interpolates, and that one still has no value without arguments.
+        """
+        recibo = comparar("export const SSE = `/queue/join`;\n", {"SSE": "/queue/join"})
+        self.assertEqual(recibo["rc"], RC_OK)
+        self.assertEqual(recibo["anclas"][0]["tipo_valor"], "texto")
+        recibo = comparar("export const SSE = `/queue/join`;\n", {"SSE": "/queue/data"})
+        self.assertEqual(recibo["rc"], RC_DIVERGE)
+        self.assertEqual(recibo["anclas"][0]["obtenido"], "/queue/join")
+
+    def test_un_no_evaluable_publica_su_motivo(self):
+        """The names alone published a known cause as an unknown hole.
+
+        Measured on `langgenius/dify@packages/dev-proxy/src/config.ts` against the Python
+        default at `api/configs/feature/__init__.py:440`, which keeps the port inside a URL:
+        the anchor was read, and the receipt said only "outside the readable subset".
+        """
+        recibo = comparar("export const P = 5001;\n", {"P": "http://localhost:5001"})
+        self.assertEqual(recibo["causa"], "ANCLA_NO_EVALUABLE")
+        self.assertIn("la referencia espera texto", recibo["detalle"])
+
     def test_la_aritmetica_sobre_un_texto_es_un_hueco_nombrado(self):
         anclas = extraer_anclas('export const RARO = "a" + "b";\n')
         self.assertIn("RARO", anclas)

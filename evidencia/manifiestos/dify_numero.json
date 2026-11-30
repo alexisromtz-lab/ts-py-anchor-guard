@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "pares": [
+    {
+      "nombre": "dify-devproxy-port-num",
+      "fuente": "../sujetos/dify_devproxy_config.ts",
+      "referencia": "../refs/dify_num.json",
+      "mapeos": {
+        "DEFAULT_PROXY_PORT": "PUERTO"
+      }
+    }
+  ]
+}
