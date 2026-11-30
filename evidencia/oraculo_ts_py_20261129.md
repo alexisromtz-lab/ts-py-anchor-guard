@@ -199,3 +199,39 @@ divergencia no hay nada que preceda al hueco: es el control de que el arreglo no
 en verde. Falsado por
 `tests/test_anchor_oracle.py::test_una_divergencia_manda_sobre_un_nombre_que_la_fuente_no_declara` y
 `::test_la_cli_publica_la_divergencia_y_el_hueco_en_la_misma_corrida`.
+
+## 0.10.4 · el recibo que un desconocido puede correr
+
+Los cuatro manifiestos de demostración de `evidencia/manifiestos/` apuntaban a `../sujetos/…` y a
+`../refs/…`, y `evidencia/sujetos/` está en `.gitignore`: quien descargaba el JSON obtenía
+`INSUMO_FALTA` y **nunca** veía la divergencia que el propio documento describe. El fallo no era de
+lectura, era de superficie: el recibo se podía leer y no se podía reproducir.
+
+Un par acepta ahora sus dos entradas embebidas — `"fuente": {"texto": …}` y `"referencia":
+{nombre: valor}` — y las dos formas (ruta y embebida) se mezclan por par. La clave opcional
+`procedencia` (texto, se rechaza si no lo es) nombra repo, commit y ruta del extracto: un recibo con
+las entradas embebidas es una medición sin sujeto si no dice de dónde salió. `totales.embebidos`
+cuenta los pares que no necesitaron archivo.
+
+Medido en un directorio que contenía **un solo archivo**, copiado desde el árbol:
+
+```
+$ cd $(mktemp -d) && cp .../evidencia/manifiestos/streamlit_ping.json m.json && ls
+m.json
+$ PYTHONPATH=<árbol> python3.12 -m ts_py_anchor_guard.anchor_oracle --manifest m.json; echo rc=$?
+DIVERGE streamlit-connection-ping · PING_TIMEOUT_MS · obtenido 15000.0 esperado 30000.0 · peor_rel 0.5
+MANIFIESTO · 1 par(es) · 0 conforme(s) · 1 divergente(s) · 0 no medido(s) · 1 declarada(s) · 1 comparada(s) · 0 omitida(s) · 0 ignorada(s)
+rc=1
+```
+
+`gradio_urls.json` en las mismas condiciones: `3 declarada(s) · 3 comparada(s) · 0 omitida(s)` y las
+tres divergencias de texto de S1 (`API_URL`, `API_INFO_URL`, `HEARTBEAT_URL`). Los extractos son las
+líneas medidas, no los archivos enteros, y la procedencia lleva el SHA completo del sujeto.
+
+El mismo acto dejó de imprimir `punto None` al lado de una constante en el recibo de manifiesto: un
+punto es estado de una función, y un `None` ahí se lee como defecto del instrumento cuando es
+ausencia de la magnitud.
+
+Falsado por `tests/test_manifiesto.py::ManifiestoAutonomoTest` — cinco pruebas, de las cuales la que
+copia el JSON **publicado** a un directorio vacío es la única que se pone roja si un manifiesto de
+demostración vuelve a apuntar a `../sujetos/`.

@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "procedencia": "gradio-app/gradio@626553066c5309d94fedd21bf5e3a7e7ec50b269 client/js/src/constants.ts:3,11,14 (extracto literal) | gradio_client/client.py API_URL/API_INFO_URL/HEARTBEAT_URL",
+  "pares": [
+    {
+      "nombre": "gradio-client-urls",
+      "fuente": {
+        "texto": "export const API_URL = `predict/`;\nexport const API_INFO_URL = `info`;\nexport const HEARTBEAT_URL = `heartbeat`;\n"
+      },
+      "referencia": {
+        "API_URL": "api/predict/",
+        "API_INFO_URL": "info?all_endpoints=True",
+        "HEARTBEAT_URL": "heartbeat/{session_hash}"
+      },
+      "exigir_cobertura_total": true
+    }
+  ]
+}
