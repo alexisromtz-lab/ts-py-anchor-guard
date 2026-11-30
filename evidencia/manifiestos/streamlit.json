@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "pares": [
+    {
+      "nombre": "streamlit-connection-ping",
+      "fuente": "../sujetos/streamlit_connection_constants.ts",
+      "referencia": "../refs/streamlit_ping_ms.json",
+      "mapeos": {
+        "PING_TIMEOUT_MS": "DEFAULT_WEBSOCKET_PING_TIMEOUT_MS"
+      }
+    }
+  ]
+}

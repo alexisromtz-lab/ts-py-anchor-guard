@@ -1,0 +1,17 @@
+{
+  "API_INFO_URL": "info?all_endpoints=True",
+  "API_URL": "api/predict/",
+  "CANCEL_URL": "cancel",
+  "CONFIG_URL": "config",
+  "HEARTBEAT_URL": "heartbeat/{session_hash}",
+  "LOGIN_URL": "login",
+  "RAW_API_INFO_URL": "info?serialize=False",
+  "RESET_URL": "reset",
+  "SPACE_FETCHER_URL": "https://gradio-space-api-fetcher-v2.hf.space/api",
+  "SPACE_URL": "https://hf.space/{}",
+  "SSE_DATA_URL": "queue/join",
+  "SSE_DATA_URL_V0": "queue/data",
+  "SSE_URL": "queue/data",
+  "SSE_URL_V0": "queue/join",
+  "UPLOAD_URL": "upload"
+}

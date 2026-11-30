@@ -614,8 +614,16 @@ def _mapa_declarado(texto: str, origen: str):
 
 # `1_000_000` is the same number as `1000000`: the separator is syntax, not a digit, and
 # refusing it made a real `constants` file unreadable for a reason the port cannot share.
+#
+# A backtick with no `${` is the same string as one written with quotes: the template adds
+# nothing to denote, so calling it structural publishes a hole where the value is known. It
+# is not a small correction — 19 of the 37 anchors of `gradio-app/gradio@client/js/src/
+# constants.ts` (HEAD 2026-11-29) are written that way, so the census read 18 evaluable
+# before this and reads 36 after, with the one interpolating template still refused. A
+# template that does interpolate has no value without its arguments and stays
+# `PLANTILLA_LITERAL`.
 _TOKEN = re.compile(r"\s*(?:(\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][-+]?\d+)?|\.\d[\d_]*)"
-                    r"|(\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*')"
+                    r"|(\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*'|`(?:[^`\\$]|\\.|\$(?!\{))*`)"
                     r"|([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)"
                     r"|(\?\?|\|\||&&|!(?!=)|\*\*|[-+*/(),:?{}[\]]))")
 
@@ -1285,7 +1293,11 @@ def comparar(texto: str | None, referencia: dict, *, tolerancia: float = 0.0,
                 "cobertura": cobertura,
                 "entorno": mapa_json}
     if no_evaluables:
-        nombres = ", ".join(f["ancla"] for f in no_evaluables)
+        # The cause of each refusal is already named per anchor; publishing only the names
+        # reported "outside the readable subset" for an anchor that *was* read and whose
+        # reference asked for the other type -- a hole with a known cause, sold as unknown.
+        nombres = ", ".join(f"{f['ancla']} ({f['motivo']})" if f.get("motivo")
+                            else f["ancla"] for f in no_evaluables)
         return {"rc": RC_NO_MEDIDO, "causa": "ANCLA_NO_EVALUABLE",
                 "detalle": f"fuera del subconjunto legible: {nombres}",
                 "tolerancia": tolerancia, "anclas": filas,
@@ -1357,7 +1369,8 @@ export const URL = "https://ejemplo.mx/a"; // http:// sigue sin ser comentario
 export const MILLON = 1_000_000;
 export const PATRON = /[\\w'()*+,;=]/gi;
 export const CAJA = { "ancho": 1080, alto: 1920 };
-export const TIPO = `plantilla`;
+export const TIPO = `plantilla${ANCHO}`;
+export const SIN_ARG = `literal`;
 export const ANCHO = 1080;
 export const SHORTHAND = { ANCHO, alto: 1920 };
 export const HUERFANO = { NADA };
@@ -1423,10 +1436,11 @@ def _autotest() -> int:
     motivos: dict = {}
     tx = extraer_anclas(_FUENTE_TEXTO, motivos)
     igual("anclas de texto", sorted(tx), sorted(
-        ["EVENTO", "CIERRE", "URL", "MILLON", "PATRON", "CAJA", "TIPO", "ANCHO",
-         "SHORTHAND", "HUERFANO", "CONCATENADO"]))
+        ["EVENTO", "CIERRE", "URL", "MILLON", "PATRON", "CAJA", "TIPO", "SIN_ARG",
+         "ANCHO", "SHORTHAND", "HUERFANO", "CONCATENADO"]))
     igual("un comentario no declara", "FALSA" in tx, False)
     igual("texto con llave dentro", evaluar(tx, "CIERRE"), "cero}uno{")
+    igual("plantilla sin sustitucion es texto", evaluar(tx, "SIN_ARG"), "literal")
     igual("// dentro de una cadena", evaluar(tx, "URL"), "https://ejemplo.mx/a")
     igual("separador numerico", evaluar(tx, "MILLON"), 1000000.0)
     igual("clave de texto", evaluar(tx, "CAJA.ancho"), 1080.0)
