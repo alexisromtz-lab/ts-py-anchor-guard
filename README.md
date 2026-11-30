@@ -502,7 +502,7 @@ One number this act does not explain, and publishes instead of smoothing: the pe
 Summed, the 93 rows cost `902,4 s` under 3.9.6 and `3 334,5 s` under 3.14.8, and the suite going from
 `91,4 s` to `101,5 s` does not account for the difference. It is reported as measured, not attributed.
 
-The suite is at **216 tests**; the seven
+The suite is at **221 tests**; the seven
 that pin this act are in `tests/test_mutate.py`, and they were checked the way the harness checks
 its subjects: with the row ordering removed, the order test fails (`['sp_borde_izq', 've_sin_recorte']`
 inverted); with `as_completed` read as `futuros.items()`, it cannot fail at all, which is why that
@@ -557,6 +557,20 @@ declares no number in either -- and the answer is now `NO_MEDIDO · DENOMINADOR_
 this module does not publish a percentage of nothing. Falsificado por
 `tests/test_anchor_oracle.py::test_un_censo_sin_denominador_es_no_medido`, que corre las dos
 salidas y falla contra `0`.
+
+`0.10.4` is the difference between a receipt and a receipt a stranger can run. Every demo
+manifest under `evidencia/manifiestos/` pointed at `../sujetos/…`, and `.gitignore` keeps that
+directory out of the tree: whoever downloaded the JSON got `INSUMO_FALTA` and never saw the
+divergence the file describes. A pair may now carry both inputs inline — `"fuente": {"texto": …}`
+and `"referencia": {nombre: valor}` — and the demo manifests embed a literal excerpt of the anchors
+they measure, with a top-level `procedencia` naming repo, commit and path so the receipt keeps its
+subject. Measured on the published files: one JSON in an empty directory, `--manifest m.json`
+answers `1` and prints the three `gradio` text divergences and `streamlit`'s
+`PING_TIMEOUT_MS · obtenido 15000.0 esperado 30000.0 · peor_rel 0.5`, with
+`totales.embebidos = 1`. Falsificado por `tests/test_manifiesto.py::ManifiestoAutonomoTest`, que
+copia el JSON publicado a un directorio vacío y se pone rojo si el lector toca cualquier archivo del
+árbol. El mismo acto dejó de imprimir `punto None` al lado de una constante: un punto es estado de
+una función.
 
 `0.10.3` is a published sentence the code did not keep. The receipt has said since `0.9.x` that a
 measured divergence outranks a gap, and the comparison evaluated the gaps first: a subject that
@@ -719,7 +733,7 @@ disagrees with `pyproject.toml`, and the same guard requires every spelling of t
 behind. Newest tags: `git ls-remote --tags`.
 
 ```yaml
-uses: alexisromtz-lab/ts-py-anchor-guard@v0.10.3   # exact: the tree this file measured
+uses: alexisromtz-lab/ts-py-anchor-guard@v0.10.4   # exact: the tree this file measured
 # uses: alexisromtz-lab/ts-py-anchor-guard@v0    # floating major: follows the newest 0.x
 ```
 
@@ -742,7 +756,7 @@ a value that moves between two deployments of one source (`check: diff` with
 not measure, `0` only when every declared pair holds inside its tolerance.
 
 ```yaml
-- uses: alexisromtz-lab/ts-py-anchor-guard@v0.10.3
+- uses: alexisromtz-lab/ts-py-anchor-guard@v0.10.4
   with:
     check: anchor
     manifest: contracts/anchors.json    # the pairs you signed off
@@ -1014,6 +1028,49 @@ What the file decides, and why each decision is a refusal rather than a convenie
 - **The manifest outranks the command line** for `tolerancia` and `backend` — the file is
   reviewed and the invocation is not. `--exigir-cobertura-total` is the one exception, and only
   in the safe direction: it can turn a report into a defect, never a defect into a report.
+
+### One file, no checkout: the embedded form
+
+Paths inside a pair are relative to the manifest, which is right for a file committed next to
+its sources and useless for one downloaded alone. A pair can therefore carry both of its inputs
+inline, and either side may stay a path:
+
+```json
+{
+  "version": 1,
+  "procedencia": "streamlit/streamlit@04884fb frontend/connection/src/constants.ts:79 (extracto literal)",
+  "pares": [
+    {
+      "nombre": "streamlit-connection-ping",
+      "fuente": {"texto": "export const PING_TIMEOUT_MS = 15 * 1000\n"},
+      "referencia": {"DEFAULT_WEBSOCKET_PING_TIMEOUT_MS": 30000},
+      "mapeos": {"PING_TIMEOUT_MS": "DEFAULT_WEBSOCKET_PING_TIMEOUT_MS"},
+      "exigir_cobertura_total": true
+    }
+  ]
+}
+```
+
+`fuente` is a path or `{"texto": "<fuente TypeScript>"}`; `referencia` is a path or the
+`{nombre: valor}` object itself. `procedencia` is optional and free text, refused if it is not a
+string: a receipt whose inputs are embedded is a measurement with no subject unless it says where
+the excerpt came from. The receipt counts the pairs that needed no file at
+`totales.embebidos`.
+
+Measured on the published demo files, from an empty directory that held one of them:
+
+```
+$ curl -fsSLO https://raw.githubusercontent.com/alexisromtz-lab/ts-py-anchor-guard/v0.10.4/evidencia/manifiestos/streamlit_ping.json
+$ uvx --from git+https://github.com/alexisromtz-lab/ts-py-anchor-guard@v0.10.4 ts-py-anchor-guard \
+      --manifest streamlit_ping.json; echo "rc=$?"
+DIVERGE streamlit-connection-ping · PING_TIMEOUT_MS · obtenido 15000.0 esperado 30000.0 · peor_rel 0.5
+MANIFIESTO · 1 par(es) · 0 conforme(s) · 1 divergente(s) · 0 no medido(s) · 1 declarada(s) · 1 comparada(s) · 0 omitida(s) · 0 ignorada(s)
+rc=1
+```
+
+Both sides are embedded on purpose. Embedding only the reference would have left `fuente`
+pointing at the gitignored directory, and the reproduction just as impossible; `0.10.3`'s own
+receipts were written that way and could not be run by anyone but their author.
 
 `fixtures/manifiesto/` is the same three shapes kept small, so `ci.yml` exercises the manifest
 under the node-less `PATH` before this paragraph is believed.

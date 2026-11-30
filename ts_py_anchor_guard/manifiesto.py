@@ -40,6 +40,21 @@ named in the receipt instead of being skipped.
 
 Paths inside a pair are relative to the manifest's own directory, so the manifest can be
 committed next to the sources it describes and run from any working directory.
+
+A pair may also carry its two inputs **inline**, which is what makes one file enough to
+reproduce a verdict in an empty directory:
+
+    {"nombre": "streamlit-ping",
+     "fuente": {"texto": "export const PING_TIMEOUT_MS = 15000;"},
+     "referencia": {"DEFAULT_WEBSOCKET_PING_TIMEOUT_MS": 30000},
+     "mapeos": {"PING_TIMEOUT_MS": "DEFAULT_WEBSOCKET_PING_TIMEOUT_MS"}}
+
+Both forms are per pair and mix freely: `fuente` is either a path or `{"texto": "<fuente>"}`,
+`referencia` is either a path or the `{nombre: valor}` object itself. The reason both sides
+are accepted is measured, not stylistic: the demo manifests used to point at
+`../sujetos/…`, a gitignored directory, so a reader who downloaded the JSON got
+`INSUMO_FALTA` and never saw the divergence the receipt describes. Embedding only the
+reference would have left the source path broken and the reproduction just as impossible.
 """
 
 from __future__ import annotations
@@ -54,7 +69,7 @@ from .anchor_oracle import _miembro, comparar, extraer_anclas, medir_vivos
 
 VERSION = 1
 
-_CLAVES_RAIZ = {"version", "pares"}
+_CLAVES_RAIZ = {"version", "pares", "procedencia"}
 _CLAVES_PAR = {"nombre", "fuente", "referencia", "mapeos",
                "exigir_cobertura_total", "tolerancia", "backend"}
 _BACKENDS = ("auto", "node", "estatico")
@@ -94,13 +109,27 @@ def cargar(ruta: str | Path) -> dict:
     if version != VERSION:
         raise ManifiestoIlegible(
             f"manifiesto {str(ruta)!r}: version {version!r}, este lector lee {VERSION}")
+    # A receipt whose inputs are embedded is a measurement without a subject unless it says
+    # where the excerpt came from, so the field is optional but typed: a manifest that
+    # carries `procedencia` as a list would print `['a', 'b']` as if it were a locus.
+    procedencia = documento.get("procedencia", "")
+    if not isinstance(procedencia, str):
+        raise ManifiestoIlegible(
+            f"manifiesto {str(ruta)!r}: `procedencia` es texto (repo@sha y ruta), "
+            f"es {type(procedencia).__name__}")
     pares = documento.get("pares")
     if not isinstance(pares, list) or not pares:
         raise ManifiestoIlegible(
             f"manifiesto {str(ruta)!r}: `pares` tiene que ser una lista no vacia")
     for posicion, par in enumerate(pares, 1):
         _validar_par(par, posicion, ruta)
-    return {"version": version, "pares": pares, "raiz": ruta.parent}
+    return {"version": version, "pares": pares, "raiz": ruta.parent,
+            "procedencia": procedencia}
+
+
+def _embebida(valor) -> bool:
+    """`fuente` or `referencia` given inline instead of as a path."""
+    return isinstance(valor, dict)
 
 
 def _validar_par(par, posicion: int, ruta: Path) -> None:
@@ -111,10 +140,30 @@ def _validar_par(par, posicion: int, ruta: Path) -> None:
     if sobrantes:
         raise ManifiestoIlegible(
             f"{donde}: claves que el contrato no lee: {', '.join(sobrantes)}")
-    for obligatoria in ("fuente", "referencia"):
-        valor = par.get(obligatoria)
-        if not isinstance(valor, str) or not valor:
-            raise ManifiestoIlegible(f"{donde}: falta `{obligatoria}`")
+    fuente = par.get("fuente")
+    if _embebida(fuente):
+        # Neither a half-written inline source nor a typo in its one key may pass as a
+        # source: `{"text": …}` would compare nothing and blame the reader.
+        sobra = _desconocidas(fuente, {"texto"})
+        if sobra:
+            raise ManifiestoIlegible(
+                f"{donde}: `fuente` embebida solo lee `texto`, no: {', '.join(sobra)}")
+        if not isinstance(fuente.get("texto"), str) or not fuente["texto"]:
+            raise ManifiestoIlegible(
+                f"{donde}: `fuente` embebida es {{\"texto\": \"<fuente TypeScript>\"}}")
+    elif not isinstance(fuente, str) or not fuente:
+        raise ManifiestoIlegible(
+            f"{donde}: falta `fuente` (una ruta o {{\"texto\": \"<fuente>\"}})")
+    referencia = par.get("referencia")
+    if _embebida(referencia):
+        # An empty inline reference names no anchor; it is refused here, by name, instead
+        # of surfacing later as the anonymous `REFERENCIA_VACIA` of a file that is missing.
+        if not referencia:
+            raise ManifiestoIlegible(
+                f"{donde}: `referencia` embebida esta vacia: no nombra ninguna ancla")
+    elif not isinstance(referencia, str) or not referencia:
+        raise ManifiestoIlegible(
+            f"{donde}: falta `referencia` (una ruta o {{\"nombre\": valor}})")
     mapeos = par.get("mapeos", {})
     if not isinstance(mapeos, dict) or not all(
             isinstance(k, str) and k and isinstance(v, str) and v for k, v in mapeos.items()):
@@ -238,7 +287,13 @@ def correr(ruta: str | Path, *, backend: str = "auto", json_out: bool = False,
                   "declaradas": sum(_cuenta(p, "declaradas") for p in pares),
                   "comparadas": sum(_cuenta(p, "comparadas") for p in pares),
                   "omitidas": sum(len(_cubierta(p)["omitidas"]) for p in pares),
-                  "ignoradas": sum(len(p.get("referencia_ignorada") or []) for p in pares)}}
+                  "ignoradas": sum(len(p.get("referencia_ignorada") or []) for p in pares),
+                  # How many pairs needed no file at all: the count is what lets a reader
+                  # tell an autonomous receipt from one that ran off a checkout.
+                  "embebidos": sum(1 for par in manifiesto["pares"]
+                                   if _embebida(par["fuente"]) and _embebida(par["referencia"]))}}
+    if manifiesto["procedencia"]:
+        recibo["procedencia"] = manifiesto["procedencia"]
     if json_out:
         print(json.dumps(recibo, indent=2, sort_keys=True))
     else:
@@ -248,18 +303,26 @@ def correr(ruta: str | Path, *, backend: str = "auto", json_out: bool = False,
 
 def _correr_par(par: dict, raiz: Path, backend: str, tolerancia: float | None,
                 exigir_cobertura_total: bool) -> dict:
-    nombre = par.get("nombre") or par["fuente"]
-    fuente, referencia = raiz / par["fuente"], raiz / par["referencia"]
-    try:
-        texto = leer_texto(str(fuente), "fuente")
-    except InsumoFalta as exc:
-        return _recibo_vacio(nombre, "INSUMO_FALTA", str(exc))
-    try:
-        crudo = json.loads(leer_texto(str(referencia), "referencia"))
-    except InsumoFalta as exc:
-        return _recibo_vacio(nombre, "INSUMO_FALTA", str(exc))
-    except json.JSONDecodeError as exc:
-        return _recibo_vacio(nombre, "INSUMO_ILEGIBLE", f"referencia {str(referencia)!r}: {exc}")
+    fuente_par, referencia_par = par["fuente"], par["referencia"]
+    nombre = par.get("nombre") or (fuente_par if isinstance(fuente_par, str)
+                                   else "par embebido")
+    if isinstance(fuente_par, str):
+        try:
+            texto = leer_texto(str(raiz / fuente_par), "fuente")
+        except InsumoFalta as exc:
+            return _recibo_vacio(nombre, "INSUMO_FALTA", str(exc))
+    else:
+        texto = fuente_par["texto"]
+    if isinstance(referencia_par, str):
+        destino = str(raiz / referencia_par)
+        try:
+            crudo = json.loads(leer_texto(destino, "referencia"))
+        except InsumoFalta as exc:
+            return _recibo_vacio(nombre, "INSUMO_FALTA", str(exc))
+        except json.JSONDecodeError as exc:
+            return _recibo_vacio(nombre, "INSUMO_ILEGIBLE", f"referencia {destino!r}: {exc}")
+    else:
+        crudo = referencia_par
     anclas = extraer_anclas(texto)
     valorada, fallos, ignoradas = expandir(crudo, par.get("mapeos") or {}, anclas)
     vivos, nombre_backend, fallo, aviso = medir_vivos(texto, valorada,
@@ -320,9 +383,13 @@ def _imprimir(recibo: dict) -> None:
                               f"obtenido {fila['obtenido']!r} esperado "
                               f"{fila['esperado']!r} · igualdad exacta")
                         continue
-                    print(f"DIVERGE {par['nombre']} · {fila['ancla']} · punto "
-                          f"{fila['peor_punto']} · obtenido {fila['obtenido']!r} esperado "
-                          f"{fila['esperado']!r} · peor_rel {fila['peor_rel']:.6g}")
+                    # A constant is evaluated once and has no point; printing `punto None`
+                    # made a correct receipt look like a defect to whoever ran it.
+                    punto = ("" if fila.get("peor_punto") is None
+                             else f" · punto {fila['peor_punto']}")
+                    print(f"DIVERGE {par['nombre']} · {fila['ancla']}{punto} · obtenido "
+                          f"{fila['obtenido']!r} esperado {fila['esperado']!r} · peor_rel "
+                          f"{fila['peor_rel']:.6g}")
         else:
             print(f"NO_MEDIDO {par['nombre']} · {par['causa']} · {par['detalle']}",
                   file=sys.stderr)

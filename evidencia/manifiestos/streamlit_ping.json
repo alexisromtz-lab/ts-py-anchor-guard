@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "procedencia": "streamlit/streamlit@04884fb17d902c5e8066f60bc4bcc16b371f3ab6 frontend/connection/src/constants.ts:79 (extracto literal) | lib/streamlit/config.py DEFAULT_WEBSOCKET_PING_TIMEOUT = 30 (s)",
+  "pares": [
+    {
+      "nombre": "streamlit-connection-ping",
+      "fuente": {
+        "texto": "export const PING_TIMEOUT_MS = 15 * 1000\n"
+      },
+      "referencia": {
+        "DEFAULT_WEBSOCKET_PING_TIMEOUT_MS": 30000
+      },
+      "mapeos": {
+        "PING_TIMEOUT_MS": "DEFAULT_WEBSOCKET_PING_TIMEOUT_MS"
+      },
+      "exigir_cobertura_total": true
+    }
+  ]
+}

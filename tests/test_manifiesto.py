@@ -339,6 +339,117 @@ class ManifiestoTest(unittest.TestCase):
 _ENUM_TS = "export enum Destino { A = 1 }\nexport const K = 0.15;\n"
 
 
+class ManifiestoAutonomoTest(unittest.TestCase):
+    """Un solo archivo descargado reproduce el veredicto: sin checkout y sin directorio oculto.
+
+    El manifiesto de demostración apuntaba a `../sujetos/`, que está en `.gitignore`: quien
+    bajaba el JSON obtenía `INSUMO_FALTA` y nunca veía la divergencia que el recibo describe.
+    El falsador es este test: la caja no contiene nada más que el manifiesto, así que
+    cualquier lectura de un archivo del repositorio lo pone en rojo.
+    """
+
+    def setUp(self) -> None:
+        self._caja = tempfile.TemporaryDirectory()
+        self.addCleanup(self._caja.cleanup)
+        self.raiz = Path(self._caja.name)
+
+    def _correr(self, documento: dict) -> tuple[int, dict]:
+        ruta = self.raiz / "m.json"
+        ruta.write_text(json.dumps(documento, indent=2))
+        salida = io.StringIO()
+        with contextlib.redirect_stdout(salida), contextlib.redirect_stderr(io.StringIO()):
+            rc = correr(ruta, json_out=True, backend="estatico")
+        crudo = salida.getvalue()
+        return rc, (json.loads(crudo) if crudo else {})
+
+    def test_un_solo_json_en_un_directorio_vacio_reproduce_la_divergencia(self):
+        rc, recibo = self._correr({"version": 1, "pares": [{
+            "nombre": "ping",
+            "fuente": {"texto": "export const PING_TIMEOUT_MS = 15000;\n"},
+            "referencia": {"DEFAULT_WEBSOCKET_PING_TIMEOUT_MS": 30000},
+            "mapeos": {"PING_TIMEOUT_MS": "DEFAULT_WEBSOCKET_PING_TIMEOUT_MS"}}]})
+        self.assertEqual(sorted(p.name for p in self.raiz.iterdir()), ["m.json"])
+        self.assertEqual(rc, RC_DIVERGE)
+        fila = recibo["pares"][0]["anclas"][0]
+        self.assertEqual((fila["ancla"], fila["obtenido"], fila["esperado"]),
+                         ("PING_TIMEOUT_MS", 15000.0, 30000.0))
+        self.assertEqual(fila["peor_rel"], 0.5)
+        self.assertEqual(recibo["totales"]["embebidos"], 1)
+
+    def test_las_dos_formas_se_mezclan_por_par(self):
+        (self.raiz / "s.ts").write_text("export const K = 0.15;\n")
+        rc, recibo = self._correr({"version": 1, "pares": [
+            {"nombre": "ruta-fuente", "fuente": "s.ts", "referencia": {"K": 0.15}},
+            {"nombre": "ruta-referencia", "fuente": {"texto": "export const K = 0.15;\n"},
+             "referencia": "r.json"}]})
+        self.assertEqual((self.raiz / "r.json").exists(), False)
+        # El segundo par nombra una referencia que no existe: el hueco se dice, no se salta.
+        self.assertEqual(rc, RC_NO_MEDIDO)
+        pares = {p["nombre"]: p for p in recibo["pares"]}
+        self.assertEqual(pares["ruta-fuente"]["rc"], RC_OK)
+        self.assertEqual(pares["ruta-referencia"]["causa"], "INSUMO_FALTA")
+        self.assertIn("r.json", pares["ruta-referencia"]["detalle"])
+        self.assertEqual(recibo["totales"]["embebidos"], 0)
+
+    def test_una_fuente_embebida_mal_escrita_no_pasa_por_fuente(self):
+        """`{"text": …}` sería una fuente vacía que culpa al lector: se nombra al cargar."""
+        ruta = self.raiz / "typo.json"
+        ruta.write_text(json.dumps({"version": 1, "pares": [{
+            "nombre": "x", "fuente": {"text": "export const K = 1;"},
+            "referencia": {"K": 1}}]}))
+        with self.assertRaises(ManifiestoIlegible) as fallo:
+            cargar(ruta)
+        self.assertIn("text", str(fallo.exception))
+
+    def test_una_referencia_embebida_vacia_se_nombra(self):
+        ruta = self.raiz / "vacia.json"
+        ruta.write_text(json.dumps({"version": 1, "pares": [{
+            "nombre": "x", "fuente": {"texto": "export const K = 1;"},
+            "referencia": {}}]}))
+        with self.assertRaises(ManifiestoIlegible) as fallo:
+            cargar(ruta)
+        self.assertIn("vacia", str(fallo.exception))
+
+    def test_los_manifiestos_publicados_corren_solos_en_un_directorio_vacio(self):
+        """El artefacto publicado, no un fixture: se copia sólo el JSON y se corre.
+
+        Es el único test que puede ponerse rojo si alguien vuelve a apuntar un manifiesto
+        de demostración a `../sujetos/`, que está en `.gitignore`.
+        """
+        origen = Path(__file__).resolve().parents[1] / "evidencia" / "manifiestos"
+        esperado = {
+            "streamlit_ping.json": [
+                "DIVERGE streamlit-connection-ping · PING_TIMEOUT_MS · obtenido "
+                "15000.0 esperado 30000.0 · peor_rel 0.5"],
+            "gradio_urls.json": [
+                "DIVERGE gradio-client-urls · API_URL · texto · obtenido 'predict/' "
+                "esperado 'api/predict/' · igualdad exacta",
+                "DIVERGE gradio-client-urls · API_INFO_URL · texto · obtenido 'info' "
+                "esperado 'info?all_endpoints=True' · igualdad exacta",
+                "DIVERGE gradio-client-urls · HEARTBEAT_URL · texto · obtenido "
+                "'heartbeat' esperado 'heartbeat/{session_hash}' · igualdad exacta"],
+        }
+        for nombre, lineas in esperado.items():
+            with self.subTest(manifiesto=nombre):
+                solo = self.raiz / nombre
+                solo.write_text((origen / nombre).read_text())
+                salida, errores = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(salida), contextlib.redirect_stderr(errores):
+                    rc = correr(solo, backend="estatico")
+                self.assertEqual(rc, RC_DIVERGE)
+                # Las filas van a stdout y el resumen a stderr: el lector que solo mira una
+                # de las dos corrientes no ve medio recibo, ve ninguno.
+                texto = salida.getvalue() + errores.getvalue()
+                for linea in lineas:
+                    self.assertIn(linea, texto)
+                self.assertNotIn("punto None", texto)
+                # La cobertura total se ve en el recibo agregado: cero omitidas.
+                self.assertIn("· 0 omitida(s) · 0 ignorada(s)", texto)
+                procedencia = cargar(solo)["procedencia"]
+                self.assertIn("04884fb" if nombre.startswith("streamlit") else "6265530",
+                              procedencia)
+
+
 @unittest.skipUnless(live_oracle.version_de_nodo(), "node >= 22.6 no disponible")
 class CaidaNombradaEnElManifiestoTest(unittest.TestCase):
     """`enum` es TypeScript corriente: el par se mide y el recibo dice quién midió.
